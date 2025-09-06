@@ -37,7 +37,8 @@ export async function POST(request: NextRequest) {
     return createSessionResponse(sessionId, { 
       success: true, 
       documentId,
-      filename: file.name 
+      filename: file.name,
+      sessionId
     });
 
   } catch (error) {
