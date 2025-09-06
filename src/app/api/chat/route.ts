@@ -12,19 +12,36 @@ export async function POST(request: NextRequest) {
       return Response.json({ error: 'Missing question or documentId' }, { status: 400 });
     }
 
+    await db.saveMessage(sessionId, 'user', question);
+
     const questionEmbedding = await getEmbedding(question);
     const relevantChunks = await db.searchSimilar(questionEmbedding, documentId);
     
     if (relevantChunks.length === 0) {
-      return Response.json({ error: 'No relevant content found' }, { status: 404 });
+      const answer = 'No relevant content found in the document.';
+      await db.saveMessage(sessionId, 'assistant', answer);
+      return Response.json({ answer });
     }
 
+    const previousMessages = await db.getSessionMessages(sessionId);
     const context = relevantChunks.join('\n\n');
-    const answer = await getChatCompletion(context, question);
+
+    const messages = [
+      { role: 'system', content: `You are a helpful assistant. Use the following document context to answer questions: ${context}` },
+      ...previousMessages.map(msg => ({ role: msg.role, content: msg.content })),
+      { role: 'user', content: question }
+    ];
+
+    const answer = await getChatCompletion(context, question, messages);
+
+    if (answer) {
+      await db.saveMessage(sessionId, 'assistant', answer);
+    }
 
     return Response.json({ answer });
 
   } catch (error) {
+    console.error('Chat error:', error);
     return Response.json({ error: 'Chat failed' }, { status: 500 });
   }
 }

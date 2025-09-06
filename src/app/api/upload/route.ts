@@ -2,11 +2,12 @@ import { NextRequest } from 'next/server';
 import { db } from '@/lib/database';
 import { extractTextFromPDF, chunkText } from '@/lib/pdf';
 import { getEmbedding } from '@/lib/openai';
-import { validateSession, createSessionResponse } from '@/lib/auth';
+import { createNewSession, createSessionResponse } from '@/lib/auth';
 
 export async function POST(request: NextRequest) {
   try {
-    const sessionId = validateSession(request);
+    const sessionId = await createNewSession();
+
     const formData = await request.formData();
     const file = formData.get('file') as File;
 
@@ -40,6 +41,7 @@ export async function POST(request: NextRequest) {
     });
 
   } catch (error) {
+    console.error('Upload error:', error);
     return Response.json({ error: 'Upload failed' }, { status: 500 });
   }
 }
