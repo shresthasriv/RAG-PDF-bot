@@ -2,10 +2,15 @@ import { NextRequest } from 'next/server';
 import { db } from '@/lib/database';
 import { extractTextFromPDF, chunkText } from '@/lib/pdf';
 import { getEmbedding } from '@/lib/openai';
-import { createNewSession, createSessionResponse } from '@/lib/auth';
+import { createNewSession, createSessionResponse, validateJWT } from '@/lib/auth';
 
 export async function POST(request: NextRequest) {
   try {
+
+    if (!validateJWT(request)) {
+      return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
     const sessionId = await createNewSession();
 
     const formData = await request.formData();

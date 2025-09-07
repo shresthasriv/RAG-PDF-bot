@@ -1,10 +1,15 @@
 import { NextRequest } from 'next/server';
 import { db } from '@/lib/database';
 import { getEmbedding, getChatCompletion } from '@/lib/openai';
-import { validateSession } from '@/lib/auth';
+import { validateSession, validateJWT } from '@/lib/auth';
 
 export async function POST(request: NextRequest) {
   try {
+    // Validate JWT
+    if (!validateJWT(request)) {
+      return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
     const sessionId = validateSession(request);
     const { question, documentId } = await request.json();
 
