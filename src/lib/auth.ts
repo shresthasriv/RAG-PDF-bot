@@ -25,7 +25,7 @@ export function validateJWT(request: NextRequest): boolean {
 
     jwt.verify(token, secret);
     return true;
-  } catch (error) {
+  } catch {
     return false;
   }
 }
@@ -45,7 +45,7 @@ export async function createNewSession() {
   return sessionId;
 }
 
-export function createSessionResponse(sessionId: string, data: any) {
+export function createSessionResponse(sessionId: string, data: Record<string, unknown>) {
   const response = Response.json(data);
   response.headers.set('Set-Cookie', `session_id=${sessionId}; Path=/; HttpOnly; SameSite=Strict`);
   return response;

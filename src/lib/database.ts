@@ -6,7 +6,7 @@ const pool = new Pool({
 });
 
 export const db = {
-  async query(text: string, params?: any[]) {
+  async query(text: string, params?: unknown[]) {
     const result = await pool.query(text, params);
     return result;
   },

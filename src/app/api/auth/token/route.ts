@@ -1,7 +1,6 @@
-import { NextRequest } from 'next/server';
 import { generateJWT } from '@/lib/auth';
 
-export async function GET(request: NextRequest) {
+export async function GET() {
   try {
     const token = generateJWT();
     return Response.json({ token });

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 
 interface Message {
   id: string;
@@ -27,17 +27,7 @@ export default function ChatRoom({ documentId, filename, sessionId, onNewUpload,
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   };
 
-  useEffect(() => {
-    scrollToBottom();
-  }, [messages]);
-
-  useEffect(() => {
-    if (sessionId) {
-      loadMessageHistory();
-    }
-  }, [sessionId]);
-
-  const loadMessageHistory = async () => {
+  const loadMessageHistory = useCallback(async () => {
     if (!sessionId) return;
 
     try {
@@ -53,7 +43,17 @@ export default function ChatRoom({ documentId, filename, sessionId, onNewUpload,
     } catch (error) {
       console.error('Failed to load message history:', error);
     }
-  };
+  }, [sessionId, jwtToken]);
+
+  useEffect(() => {
+    scrollToBottom();
+  }, [messages]);
+
+  useEffect(() => {
+    if (sessionId) {
+      loadMessageHistory();
+    }
+  }, [sessionId, loadMessageHistory]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

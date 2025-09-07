@@ -29,7 +29,7 @@ export default function LandingPage({ onUploadSuccess, jwtToken }: LandingPagePr
       if (data.success) {
         onUploadSuccess(data.documentId, data.filename, data.sessionId || '');
       }
-    } catch (error) {
+    } catch {
       console.error('Upload failed');
     } finally {
       setUploading(false);
