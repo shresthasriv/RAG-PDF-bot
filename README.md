@@ -1,36 +1,128 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# PDF RAG Q&A Application
 
-## Getting Started
+## Architecture & Approach
 
-First, run the development server:
+### Backend Architecture
+- **Next.js API Routes**: Server-side API endpoints
+- **PostgreSQL + pgvector**: Vector database for embeddings storage
+- **JWT Authentication**: Short-lived tokens for API protection
+- **Session-based Chat**: Persistent conversations with message history
 
+### RAG Implementation
+1. **Document Processing**:
+   - PDF text extraction using `pdf-extraction`
+   - Text chunking with overlap (1000 chars, 200 overlap)
+   - Vector embeddings generation using OpenAI `text-embedding-3-small`
+
+2. **Question Answering**:
+   - User question → embedding → similarity search
+   - Retrieve relevant document chunks
+   - Context-aware response generation using GPT-4
+
+3. **Security**:
+   - JWT tokens generated on app startup (24-hour expiry)
+   - All API calls require `Authorization: Bearer <token>` header
+   - Server-side token validation before processing requests
+
+## Setup Instructions
+
+### Prerequisites
+- Node.js 18+
+- PostgreSQL database (Supabase recommended)
+- OpenAI API key
+
+### Installation
+
+1. **Clone and install dependencies**:
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+2. **Setup Database**:
+run this query in your PostgreSQL database
+```bash
+CREATE EXTENSION IF NOT EXISTS vector;
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+CREATE TABLE sessions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  created_at TIMESTAMP DEFAULT NOW()
+);
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+CREATE TABLE documents (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  filename VARCHAR(255) NOT NULL,
+  session_id UUID REFERENCES sessions(id) ON DELETE CASCADE,
+  created_at TIMESTAMP DEFAULT NOW()
+);
 
-## Learn More
+CREATE TABLE messages (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  session_id UUID REFERENCES sessions(id) ON DELETE CASCADE,
+  role VARCHAR(50) NOT NULL, -- 'user' or 'assistant'
+  content TEXT NOT NULL,
+  created_at TIMESTAMP DEFAULT NOW()
+);
 
-To learn more about Next.js, take a look at the following resources:
+CREATE TABLE embeddings (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  document_id UUID REFERENCES documents(id) ON DELETE CASCADE,
+  content TEXT NOT NULL,
+  embedding vector(1536),
+  chunk_index INTEGER
+);
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+CREATE INDEX embeddings_vector_idx ON embeddings USING hnsw (embedding vector_cosine_ops);
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+3. **Configure Environment Variables**:
+Create `.env.local` file:
+```bash
+OPENAI_API_KEY=sk-your-openai-api-key-here
+DATABASE_URL=postgresql://postgres:[password]@[host]:[port]/postgres
+API_SECRET_KEY=your-super-secret-key-for-jwt-signing
+```
 
-## Deploy on Vercel
+4. **Start Development Server**:
+```bash
+npm run dev
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Security Implementation
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+### JWT Authentication Flow
+1. **Token Generation**: Frontend fetches JWT from `/api/auth/token` on app load
+2. **Token Storage**: Token stored in memory (not localStorage for security)
+3. **API Calls**: Every request includes `Authorization: Bearer <token>` header
+4. **Validation**: Server validates JWT signature and expiry before processing
+
+### Protected Endpoints
+- `POST /api/upload` - PDF upload with text extraction and embedding generation
+- `POST /api/chat` - Question answering with RAG retrieval
+- `GET /api/messages` - Fetch chat history for sessions
+
+
+
+## Project Structure
+
+```
+src/
+├── app/
+│   ├── api/
+│   │   ├── auth/token/     # JWT token generation
+│   │   ├── upload/         # PDF upload & processing
+│   │   ├── chat/           # Question answering
+│   │   └── messages/       # Chat history
+│   ├── page.tsx            # Main app component
+│   └── globals.css         # Global styles
+├── components/
+│   ├── LandingPage.tsx     # PDF upload interface
+│   └── ChatRoom.tsx        # Chat interface
+├── lib/
+│   ├── auth.ts             # JWT authentication logic
+│   ├── database.ts         # Database operations
+│   ├── openai.ts           # OpenAI API integration
+│   └── pdf.ts              # PDF processing utilities
+└── types/
+    └── pdf-extraction.d.ts # TypeScript declarations
+```
+
